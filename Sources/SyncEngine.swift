@@ -37,12 +37,21 @@ final class SyncEngine: ObservableObject {
     @Published var errorText: String?
     @Published var listening = false
     @Published var launchAtLogin = false
+    @Published var reloadAbleton: Bool {
+        didSet { UserDefaults.standard.set(reloadAbleton, forKey: "reloadAbleton") }
+    }
+    @Published var isReloading = false
+
+    enum UpdateState: Equatable { case idle, checking, upToDate, available(ReleaseInfo), installing, failed(String) }
+    @Published var updateState: UpdateState = .idle
+    let appVersion = Updater.currentVersion
 
     let myName: String = Host.current().localizedName ?? "Mac"
 
     private var listener: NWListener?
     private var browser: NWBrowser?
     private var blinkTimer: Timer?
+    private var updateTimer: Timer?
 
     init() {
         let d = UserDefaults.standard
@@ -51,7 +60,15 @@ final class SyncEngine: ObservableObject {
         selectedPeerName = d.string(forKey: "peer")
         lastResult = d.string(forKey: "lastResult")
         launchAtLogin = SMAppService.mainApp.status == .enabled
+        reloadAbleton = d.object(forKey: "reloadAbleton") as? Bool ?? true
         applyRole()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            self?.checkForUpdates(silent: true)
+        }
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkForUpdates(silent: true) }
+        }
     }
 
     // MARK: Rolle
@@ -169,7 +186,8 @@ final class SyncEngine: ObservableObject {
                 await MainActor.run {
                     engine.end(ok: r.files == 0
                         ? "Bereits identisch · \(Self.time())"
-                        : "\(r.files) Dateien · \(Self.bytes(r.bytes)) → \(peer.name) · \(Self.time())")
+                        : "\(r.files) Dateien · \(Self.bytes(r.bytes)) → \(peer.name) · \(Self.time())"
+                          + (r.remoteReload ? " · Ableton auf B wird neu geladen" : ""))
                 }
             } catch {
                 let text = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
@@ -182,9 +200,10 @@ final class SyncEngine: ObservableObject {
 
     private func accept(_ conn: NWConnection) {
         let root = folder
+        let reload = reloadAbleton && AbletonReloader.runningLive() != nil
         let engine = self
         Task.detached {
-            await Receiver.handle(conn, root: root) { ev in
+            await Receiver.handle(conn, root: root, reloadAbleton: reload) { ev in
                 Task { @MainActor in engine.handle(ev) }
             }
         }
@@ -200,6 +219,7 @@ final class SyncEngine: ObservableObject {
             end(ok: files == 0
                 ? "Bereits identisch mit \(peer) · \(Self.time())"
                 : "\(files) Dateien · \(Self.bytes(bytes)) von \(peer) · \(Self.time())")
+            if files > 0 && reloadAbleton { reloadLive() }
         case .failed(let peer, let message):
             end(error: "\(peer): \(message)")
         }
@@ -246,6 +266,61 @@ final class SyncEngine: ObservableObject {
         blink = false
         blinkTimer?.invalidate()
         blinkTimer = nil
+    }
+
+    // MARK: Ableton neu laden (B)
+
+    private func reloadLive() {
+        guard role == .b, !isReloading, let root = folder, AbletonReloader.runningLive() != nil else { return }
+        isReloading = true
+        begin("Ableton wird neu geladen …")
+        Task { @MainActor in
+            do {
+                let set = try await AbletonReloader.reload(root: root) { [weak self] text in
+                    self?.detail = text
+                }
+                isReloading = false
+                stopBusy()
+                detail = ""
+                if let set {
+                    lastResult = (lastResult ?? "") + " · \(set.deletingPathExtension().lastPathComponent) neu geöffnet"
+                }
+            } catch {
+                isReloading = false
+                end(error: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+            }
+        }
+    }
+
+    // MARK: Updates
+
+    func checkForUpdates(silent: Bool = false) {
+        if case .installing = updateState { return }
+        if case .checking = updateState { return }
+        if !silent { updateState = .checking }
+        Task { @MainActor in
+            do {
+                if let r = try await Updater.check() {
+                    updateState = .available(r)
+                } else if !silent || updateState == .checking {
+                    updateState = .upToDate
+                }
+            } catch {
+                if !silent { updateState = .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription) }
+            }
+        }
+    }
+
+    func installUpdate() {
+        guard case .available(let r) = updateState, !isBusy else { return }
+        updateState = .installing
+        Task { @MainActor in
+            do {
+                try await Updater.install(r)
+            } catch {
+                updateState = .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+            }
+        }
     }
 
     // MARK: Anmeldung

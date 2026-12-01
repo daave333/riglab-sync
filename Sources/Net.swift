@@ -186,6 +186,7 @@ enum FolderScanner {
 struct PushResult: Sendable {
     var files: Int
     var bytes: Int64
+    var remoteReload: Bool
 }
 
 enum Sender {
@@ -236,7 +237,7 @@ enum Sender {
         try await wire.sendMsg(Msg(t: "done"))
         let fin = try await wire.recvMsg()
         if fin.t == "error" { throw SyncError.remote(fin.text ?? "Fehler am Backup-Rechner") }
-        return PushResult(files: todo.count, bytes: total)
+        return PushResult(files: todo.count, bytes: total, remoteReload: fin.text == "reload")
     }
 }
 
@@ -252,6 +253,7 @@ enum ReceiverEvent: Sendable {
 enum Receiver {
     static func handle(_ conn: NWConnection,
                        root: URL?,
+                       reloadAbleton: Bool,
                        onEvent: @escaping @Sendable (ReceiverEvent) -> Void) async {
         let wire = Wire(conn)
         var peer = "Rechner A"
@@ -326,7 +328,7 @@ enum Receiver {
                 try FileManager.default.setAttributes(
                     [.modificationDate: Date(timeIntervalSince1970: f.m)], ofItemAtPath: dest.path)
             }
-            try await wire.sendMsg(Msg(t: "ok"))
+            try await wire.sendMsg(Msg(t: "ok", text: (reloadAbleton && !need.isEmpty) ? "reload" : nil))
             onEvent(.finished(peer: peer, files: need.count, bytes: total))
         } catch {
             let text = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription

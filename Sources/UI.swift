@@ -151,7 +151,9 @@ struct ContentView: View {
             folderPanel
             statusPanel
             if engine.role == .a { syncButton }
+            updatePanel
             footer
+            updateLine
         }
         .padding(14)
         .frame(width: 330)
@@ -208,6 +210,62 @@ struct ContentView: View {
                 }
             }
             .disabled(engine.isBusy)
+            if engine.role == .b {
+                SquareCheck(on: engine.reloadAbleton, label: "Ableton nach Sync neu laden") {
+                    engine.reloadAbleton.toggle()
+                }
+                .padding(.top, 2)
+            }
+        }
+    }
+
+    @ViewBuilder private var updatePanel: some View {
+        if case .available(let r) = engine.updateState {
+            HStack(spacing: 10) {
+                LED(on: true, size: 7)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("UPDATE VERFÜGBAR").font(RL.font(9.5)).tracking(2).foregroundColor(RL.textSubtle)
+                    Text("Version \(r.version)").font(RL.font(13, .bold)).foregroundColor(RL.white)
+                }
+                Spacer()
+                Button("INSTALLIEREN") { engine.installUpdate() }
+                    .buttonStyle(RackButtonStyle(kind: .primary, height: 28))
+                    .frame(width: 120)
+                    .disabled(engine.isBusy)
+            }
+            .padding(12)
+            .background(RL.surface)
+            .overlay(Rectangle().stroke(RL.lineStrong, lineWidth: 1))
+        } else if case .installing = engine.updateState {
+            HStack(spacing: 10) {
+                LED(on: true, size: 7)
+                Text("Update wird installiert, RigLab Sync startet neu …")
+                    .font(RL.font(11, .light)).foregroundColor(RL.textSecondary)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RL.surface)
+            .overlay(Rectangle().stroke(RL.lineStrong, lineWidth: 1))
+        }
+    }
+
+    private var updateLine: some View {
+        HStack(spacing: 8) {
+            Text("v\(engine.appVersion)").font(RL.font(10)).tracking(1.2).foregroundColor(RL.textSubtle)
+            Group {
+                switch engine.updateState {
+                case .checking: Text("· Suche …")
+                case .upToDate: Text("· Aktuell")
+                case .failed(let msg): Text("· \(msg)").lineLimit(1).truncationMode(.tail)
+                default: EmptyView()
+                }
+            }
+            .font(RL.font(10, .light)).foregroundColor(RL.textSubtle)
+            Spacer()
+            Button("NACH UPDATES SUCHEN") { engine.checkForUpdates() }
+                .buttonStyle(.plain)
+                .font(RL.font(10)).tracking(1.6)
+                .foregroundColor(RL.textSecondary)
         }
     }
 

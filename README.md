@@ -10,6 +10,8 @@ Menüleisten-App für macOS: spiegelt die Ableton-Session von Rechner **A (Main)
 - Auf B werden Dateien erst in eine temporäre Datei geschrieben und dann ersetzt. Ein abgebrochener Sync hinterlässt so keine halben Dateien.
 - Auf A gelöschte Dateien bleiben auf B erhalten.
 - Das Menüleisten-Symbol `[ ● ]` zeigt den Zustand: gefüllt = verbunden/bereit, Ring = kein Partner, blinkt = Sync läuft.
+- **Ableton neu laden (B):** Nach einem Sync mit Änderungen beendet RigLab Sync auf B Ableton Live und öffnet das zuletzt gespeicherte Set (`.als`) aus dem Zielordner neu. Das passiert nur, wenn Live auf B lief. Abschaltbar im Popover unter „Ableton nach Sync neu laden“. Nicht während einer laufenden Show syncen!
+- **Updates:** RigLab Sync prüft beim Start und alle 6 Stunden auf ein neues Release. Mit „Installieren“ lädt die App das Update, ersetzt sich selbst und startet neu. Manuell über „Nach Updates suchen“.
 
 ## Installation
 
