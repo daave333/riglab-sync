@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>RigLab Sync</string>
+	<key>CFBundleDisplayName</key>
+	<string>RigLab Sync</string>
+	<key>CFBundleIdentifier</key>
+	<string>systems.riglab.sync</string>
+	<key>CFBundleVersion</key>
+	<string>__VERSION__</string>
+	<key>CFBundleShortVersionString</key>
+	<string>__VERSION__</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleExecutable</key>
+	<string>RigLabSync</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>de</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>RigLab Sync verbindet Main- und Backup-Rechner im lokalen Netzwerk, um deine Session zu spiegeln.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_riglabsync._tcp</string>
+	</array>
+	<key>NSHumanReadableCopyright</key>
+	<string>RigLab · Custom Playback &amp; Stage Systems · by Event2Me</string>
+</dict>
+</plist>
